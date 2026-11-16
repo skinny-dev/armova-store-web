@@ -164,6 +164,7 @@ module.exports = function (admin) {
       digipay: { promo: digipay.promo(), enabled: d.enabled, sandbox: d.sandbox, unit: d.mult === 1 ? 'toman' : 'rial', type: d.type, clientId: d.clientId, username: d.username, hasSecret: !!d.clientSecret, hasPassword: !!d.password, sellerId: d.sellerId, categoryId: d.categoryId, minTotal: d.minTotal, ready: d.ready, fromEnv: !!process.env.DIGIPAY_CLIENT_ID } },
       sms: { provider: c.provider, configured: sms.configured(), enabled: c.enabled, sender: c.sender, otpTemplate: c.otpTemplate, apiKeyMasked: mask(c.apiKey), fromEnv: c.fromEnv },
       checkout: { requireLogin: false, ...(s.checkout || {}) }, alerts: orders.alerts(), automation: { abandonedHours: 3, reviewDays: 3, ...(s.automation || {}) },
+      trust: { enamadId: ((s.trust || {}).enamadId || ''), enamadCode: ((s.trust || {}).enamadCode || '') },
       lastFailure: sms.lastFailure(), publicUrl: s.publicUrl || '', storeName: s.storeName || '', promoFooter: s.promoFooter || '' };
   };
   admin.get('/settings/status', A.can('settings.manage', 'templates.edit', 'crm.send', 'sms.log'), (req, res) => res.json({ smsConfigured: sms.configured(), provider: sms.config().provider }));
@@ -200,6 +201,11 @@ module.exports = function (admin) {
         if (m.count !== undefined) q.count = Math.min(12, Math.max(2, Math.round(Number(m.count)) || 4));
         if (m.text && typeof m.text === 'object') { q.text ||= {}; for (const k of digipay.PROMO_TEXTS) { const v = m.text[k]; if (v && typeof v === 'object') q.text[k] = { fa: str(v.fa, 160), en: str(v.en, 160) }; } }
       }
+    }
+    if (b.trust && typeof b.trust === 'object') {
+      const id = String(b.trust.enamadId || '').trim(), code = String(b.trust.enamadCode || '').trim();
+      if ((id && !/^\d{1,10}$/.test(id)) || (code && !/^[A-Za-z0-9]{8,64}$/.test(code))) return res.status(400).json({ error: 'bad_seal' });
+      s.settings.trust = { enamadId: id, enamadCode: code };
     }
     if (b.checkout) s.settings.checkout = { requireLogin: !!b.checkout.requireLogin };
     if (b.alerts) {

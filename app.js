@@ -46,9 +46,10 @@ const pub = (p) => ({ id: p.id, slug: p.slug, name: p.name, description: p.descr
   group: p.group || '', color: p.color || null, sku: p.sku || '', properties: p.properties || [], sale: pricing.sale(p) });
 
 // ---------- public API ----------
+const trustSeals = () => { const t = (db.get().settings || {}).trust || {}; return /^\d{1,10}$/.test(t.enamadId || '') && /^[A-Za-z0-9]{8,64}$/.test(t.enamadCode || '') ? { enamad: { id: t.enamadId, code: t.enamadCode } } : {}; };
 app.get('/api/store', (req, res) => {
   const s = db.get();
-  res.json({ categories: [...s.categories].sort((a, b) => a.order - b.order).map((c) => ({ id: c.id, slug: c.slug, name: c.name, order: c.order, parentId: c.parentId || null })),
+  res.json({ trust: trustSeals(), categories: [...s.categories].sort((a, b) => a.order - b.order).map((c) => ({ id: c.id, slug: c.slug, name: c.name, order: c.order, parentId: c.parentId || null })),
     products: s.products.filter((p) => p.active).sort((a, b) => b.createdAt - a.createdAt).map(pub) });
 });
 app.post('/api/track', (req, res) => {

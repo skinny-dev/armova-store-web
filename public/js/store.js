@@ -36,7 +36,13 @@
     const ab = $('#acctBtn'); if (ab) { const nm = me ? (me.name || t('account')) : t('login'); ab.innerHTML = `<svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span class="lb">${esc(nm)}</span>`; ab.setAttribute('aria-label', nm); ab.onclick = () => (me ? go('/account') : authDrawer()); }
     const n = cart.reduce((a, i) => a + i.qty, 0);
     $('#cartBtn').innerHTML = `<svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span class="lb">${t('cart')} (${num(n)})</span>${n ? `<span class="cnt" aria-hidden="true">${n > 99 ? '99+' : num(n)}</span>` : ''}`; $('#cartBtn').setAttribute('aria-label', `${t('cart')} (${num(n)})`);
-    $('#foot').innerHTML = `<span>© ${num(new Date().getFullYear())} ${t('brand')}. ${t('rights')}</span><span class="fbrand"><img class="mk" src="/img/brand/armova-mark-black.svg" alt="" width="258" height="178">${t('brand')}</span>`;
+    $('#foot').innerHTML = `<span>© ${num(new Date().getFullYear())} ${t('brand')}. ${t('rights')}</span><span class="fseals" id="fseals"></span><span class="fbrand"><img class="mk" src="/img/brand/armova-mark-black.svg" alt="" width="258" height="178">${t('brand')}</span>`;
+    paintSeals();
+  }
+  // trust seal (Enamad): its id and Code are set in Admin -> Settings; only shown when both are valid
+  function paintSeals() {
+    const el = $('#fseals'); if (!el) return; const e = ((data && data.trust) || {}).enamad;
+    el.innerHTML = e ? `<a class="fseal" href="https://trustseal.enamad.ir/?id=${encodeURIComponent(e.id)}&amp;Code=${encodeURIComponent(e.code)}" target="_blank" rel="noopener" referrerpolicy="origin" aria-label="${lang === 'fa' ? 'نماد اعتماد الکترونیکی' : 'Electronic trust seal'}"><img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?id=${encodeURIComponent(e.id)}&amp;Code=${encodeURIComponent(e.code)}" alt="${lang === 'fa' ? 'نماد اعتماد الکترونیکی' : 'Electronic trust seal'}" width="72" height="80" loading="lazy"></a>` : '';
   }
   const toggleLang = () => { lang = lang === 'fa' ? 'en' : 'fa'; ls.set('lang', lang); chrome(); route(); if (drawerOpen) openCart(); };
   $('#lang').onclick = toggleLang;
@@ -458,6 +464,7 @@
   // ---------- boot ----------
   async function load() {
     try { data = await (await fetch('/api/store')).json(); } catch { toast(t('errGeneric')); }
+    paintSeals();
   }
   // ---------- search ----------
   // Matches products (name, colour, category, code, properties), categories and pages/FAQ; Persian and Arabic letter forms, digits and half-spaces are normalised.
