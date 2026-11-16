@@ -46,7 +46,8 @@ const pub = (p) => ({ id: p.id, slug: p.slug, name: p.name, description: p.descr
   group: p.group || '', color: p.color || null, sku: p.sku || '', properties: p.properties || [], sale: pricing.sale(p) });
 
 // ---------- public API ----------
-const trustSeals = () => { const t = (db.get().settings || {}).trust || {}; return /^\d{1,10}$/.test(t.enamadId || '') && /^[A-Za-z0-9]{8,64}$/.test(t.enamadCode || '') ? { enamad: { id: t.enamadId, code: t.enamadCode } } : {}; };
+const SEAL_DEFAULT = { enamadId: '8329216', enamadCode: 'gkmSRBF1OpPxxRWT2gIGrrgTcuZfrZes' }; // public values from the Enamad seal code; Admin > Settings overrides them
+const trustSeals = () => { const u = (db.get().settings || {}).trust || {}, t = { enamadId: u.enamadId || SEAL_DEFAULT.enamadId, enamadCode: u.enamadCode || SEAL_DEFAULT.enamadCode }; return /^\d{1,10}$/.test(t.enamadId || '') && /^[A-Za-z0-9]{8,64}$/.test(t.enamadCode || '') ? { enamad: { id: t.enamadId, code: t.enamadCode } } : {}; };
 app.get('/api/store', (req, res) => {
   const s = db.get();
   res.json({ trust: trustSeals(), categories: [...s.categories].sort((a, b) => a.order - b.order).map((c) => ({ id: c.id, slug: c.slug, name: c.name, order: c.order, parentId: c.parentId || null })),
