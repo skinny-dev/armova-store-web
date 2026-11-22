@@ -111,7 +111,7 @@
   };
   const hidden = { account: { fn: () => (window.AdminAccount || (() => Promise.resolve()))(), perm: [] } };
   const allPages = () => ({ ...pages, ...hidden });
-  const ORDER = ['dashboard', 'products', 'categories', 'orders', 'discounts', 'customers', 'messages', 'files', 'team', 'settings', 'backup'];
+  const ORDER = ['dashboard', 'products', 'categories', 'orders', 'notifications', 'discounts', 'customers', 'messages', 'files', 'team', 'settings', 'backup'];
   const visiblePages = () => Object.keys(pages).filter((k) => !pages[k].perm.length || can(...pages[k].perm)).sort((x, y) => (ORDER.indexOf(x) + 1 || 99) - (ORDER.indexOf(y) + 1 || 99));
   function shell() {
     setLang();
@@ -132,6 +132,7 @@
     $('#lg').onclick = $('#lg2').onclick = toggle; $('#lo').onclick = $('#lo2').onclick = out;
     if (more.length) $('#more').onclick = () => { modal(`<h1>${t('more')}</h1><div class="morelist">${more.map((k) => `<a class="btn sec" href="#${k}">${pages[k].icon} ${t(k)}</a>`).join('')}</div>`); $('#modal').onclick = (e) => { if (e.target.closest('a')) closeModal(true); }; };
     window.scrollTo(0, 0);
+    (window.AdminHooks || []).forEach((f) => { try { f(); } catch {} });
     if (session.user.mustChange && cur !== 'account') toast(t('changePwHint'));
     (allPages()[cur].fn)().catch((e) => e.message !== 'unauthorized' && toast(errMsg(e)));
   }
@@ -467,10 +468,11 @@
         <td data-label="${t('status')}"><select data-os="${o.id}" ${canManage ? '' : 'disabled'}>${ORDER_STATUSES.map((s) => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${st(s)}</option>`).join('')}</select></td>
         <td data-label="${t('payment')}">${o.payment && o.payment.gateway === 'digipay' ? `<small class="zinfo ${o.payment.state === 'paid' ? 'ok' : o.payment.state === 'failed' || o.payment.state === 'error' ? 'bad' : ''}" dir="ltr">Digipay ${esc(o.payment.providerId || '')} · ${esc(o.payment.state || '')}${o.payment.reason ? ' (' + esc(o.payment.reason) + ')' : ''}${o.payment.error ? ' (' + esc(o.payment.error) + ')' : ''}${o.payment.trackingCode ? ' · ' + esc(o.payment.trackingCode) : ''}${o.payment.sandbox ? ' · test' : ''}${o.payment.isCredit ? ' · BNPL' + (o.payment.delivered ? ' ✓' : '') : ''}${o.payment.deliverError ? ' · deliver: ' + esc(o.payment.deliverError) : ''}</small>` : ''}${o.payment && o.payment.gateway === 'zibal' ? `<small class="zinfo ${o.payment.state === 'paid' ? 'ok' : o.payment.state === 'failed' || o.payment.state === 'error' ? 'bad' : ''}" dir="ltr">Zibal ${esc(o.payment.trackId || '')} · ${esc(o.payment.state || '')}${o.payment.reason ? ' (' + esc(o.payment.reason) + ')' : ''}${o.payment.error ? ' (' + esc(o.payment.error) + ')' : ''}${o.payment.refNumber ? ' · ' + t('zRef') + ' ' + esc(o.payment.refNumber) : ''}${o.payment.cardNumber ? ' · ' + esc(o.payment.cardNumber) : ''}${o.payment.sandbox ? ' · test' : ''}${o.payment.callback ? ' · cb ' + esc(o.payment.callback.success) + '/' + esc(o.payment.callback.status) : ''}${o.payment.lastVerify ? ' · verify ' + esc(String(o.payment.lastVerify.result)) : ''}</small>` : ''}<select data-op="${o.id}" class="paysel ${(o.paymentStatus || 'unpaid') === 'paid' ? 'ok' : (o.paymentStatus || 'unpaid') === 'unpaid' ? 'wait' : 'bad'}" ${canManage ? '' : 'disabled'}>${PAY_STATUSES.map((s) => `<option value="${s}" ${(o.paymentStatus || 'unpaid') === s ? 'selected' : ''}>${t('pay_' + s)}</option>`).join('')}</select></td>
         <td class="c-act"><div class="actions">${o.trackingCode ? `<span class="pill" dir="ltr">${esc(o.trackingCode)}</span>` : ''}
-          ${canManage && o.payment && o.payment.gateway === 'digipay' && o.payment.state === 'paid' && o.payment.isCredit && !o.payment.delivered && ['shipped', 'out_for_delivery', 'ready_pickup', 'delivered'].includes(o.status) ? `<button class="btn sec sm" data-dd="${o.id}">${t('dpDeliver')}</button>` : ''}${canManage && o.payment && o.payment.gateway === 'zibal' && o.payment.trackId && o.paymentStatus !== 'paid' ? `<button class="btn sec sm" data-zc="${o.id}">${t('zCheck')}</button>` : ''}${canManage ? `<button class="btn sec sm" data-tr="${o.id}">${t('tracking')}</button><button class="btn sec sm" data-dl="${o.id}">${t('notifyDelay')}</button>` : ''}${canSms && o.customerId ? `<button class="btn sec sm" data-sm="${o.id}">${t('sendSms')}</button>` : ''}</div></td></tr>`).join('') || `<tr><td colspan="7" class="emptyrow">${t('empty')}</td></tr>`;
+          ${canManage && o.payment && o.payment.gateway === 'digipay' && o.payment.state === 'paid' && o.payment.isCredit && !o.payment.delivered && ['shipped', 'out_for_delivery', 'ready_pickup', 'delivered'].includes(o.status) ? `<button class="btn sec sm" data-dd="${o.id}">${t('dpDeliver')}</button>` : ''}${canManage && o.payment && o.payment.gateway === 'zibal' && o.payment.trackId && o.paymentStatus !== 'paid' ? `<button class="btn sec sm" data-zc="${o.id}">${t('zCheck')}</button>` : ''}<button class="btn sec sm" data-ov="${o.id}">${t('ovDetails')}</button>${canManage ? `<button class="btn sec sm" data-tr="${o.id}">${t('tracking')}</button><button class="btn sec sm" data-dl="${o.id}">${t('notifyDelay')}</button>` : ''}${canSms && o.customerId ? `<button class="btn sec sm" data-sm="${o.id}">${t('sendSms')}</button>` : ''}</div></td></tr>`).join('') || `<tr><td colspan="7" class="emptyrow">${t('empty')}</td></tr>`;
     };
     paint();
     const find = (id) => list.find((x) => x.id == id);
+    { const want = Number(location.hash.slice(1).split('/')[1]); const w = want && find(want); if (w && window.AdminOrders) window.AdminOrders.show(w); }
     const save = async (o, body, msg) => { try { Object.assign(o, await api('/orders/' + o.id, { method: 'PUT', body })); toast(msg || t('saved')); orders(); } catch (er) { toast(errMsg(er)); paint(); } };
     document.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { ofilter = b.dataset.f; document.querySelectorAll('[data-f]').forEach((x) => x.classList.toggle('on', x === b)); paint(); }));
     const ob = $('#ob');
@@ -489,7 +491,8 @@
     });
     ob.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.tr) { const o = find(b.dataset.tr);
+      if (b.dataset.ov) { const o = find(b.dataset.ov); if (o && window.AdminOrders) window.AdminOrders.show(o); }
+      else if (b.dataset.tr) { const o = find(b.dataset.tr);
         modal(`<h1>${t('tracking')} · #${num(o.id)}</h1><label><span>${t('trackingCode')}</span><input id="tc" dir="ltr" value="${esc(o.trackingCode || '')}" autofocus></label><p class="muted hint">${t('trackingHint')}</p><div class="actions sticky"><button class="btn sec" id="x">${t('cancel')}</button><button class="btn" id="ok">${t('save')}</button></div>`);
         $('#x').onclick = () => closeModal(); $('#ok').onclick = () => { const code = $('#tc').value; closeModal(true); save(o, { trackingCode: code }); }; }
       else if (b.dataset.dd) { api(`/orders/${b.dataset.dd}/digipay-deliver`, { method: 'POST' }).then((r) => { toast(r.ok ? t('dpDelivered') : (r.error || t('error'))); orders(); }).catch((er) => toast(errMsg(er))); }

@@ -158,6 +158,9 @@
       <h3 style="margin:18px 0 8px">${t('sStore')}</h3>
       <div class="grid2"><label><span>${t('sStoreName')}</span><input id="sn" value="${esc(s.storeName)}" placeholder="آرموا"></label><label><span>${t('sPublicUrl')}</span><input id="pu" dir="ltr" value="${esc(s.publicUrl)}" placeholder="https://armova.example"></label></div>
       <label><span>${t('sPromoFooter')}</span><input id="pf" value="${esc(s.promoFooter)}" placeholder="لغو۱۱"></label>
+      <h3 style="margin:18px 0 8px">${t('sInvoice')}</h3><p class="muted hint">${t('sInvoiceHint')}</p>
+      <div class="grid2"><label><span>${t('sSeller')}</span><input id="ivs" value="${esc(s.invoice.sellerName)}"></label><label><span>${t('sInvPhone')}</span><input id="ivp" dir="ltr" value="${esc(s.invoice.phone)}"></label></div>
+      <label><span>${t('sInvAddress')}</span><input id="iva" value="${esc(s.invoice.address)}"></label><div class="grid2"><label><span>${t('sTaxId')}</span><input id="ivt" dir="ltr" value="${esc(s.invoice.taxId)}"></label><label><span>${t('sInvNote')}</span><input id="ivn" value="${esc(s.invoice.note)}"></label></div>
       <h3 style="margin:18px 0 8px">${t('sTrust')}</h3><p class="muted hint">${t('sEnamadHint')}</p>
       <div class="grid2"><label><span>${t('sEnamadId')}</span><input id="eid" dir="ltr" inputmode="numeric" value="${esc(s.trust.enamadId)}" placeholder="123456"></label><label><span>${t('sEnamadCode')}</span><input id="ecd" dir="ltr" value="${esc(s.trust.enamadCode)}" placeholder="AbCdEf123456"></label></div>
       <h3 style="margin:18px 0 8px">${t('sCheckout')}</h3>${sw('rl', t('sRequireLogin'), s.checkout.requireLogin, t('sRequireLoginHint'))}
@@ -171,6 +174,7 @@
     $('#save').onclick = () => put({
       sms: { provider: $('#pv').value, ...($('#ak').value ? { apiKey: $('#ak').value } : {}), ...($('#sd') ? { sender: $('#sd').value } : {}), otpTemplate: $('#ot').value, enabled: $('#se').checked },
       payment: { zibal: { enabled: $('#ze').checked, ...($('#zm').disabled ? {} : { merchant: $('#zm').value }) }, digipay: { enabled: $('#de').checked, sandbox: $('#ds').checked, unit: $('#dut').value, type: $('#dty').value, minTotal: $('#dmn').value, sellerId: $('#dsl').value, categoryId: $('#dct').value, promo: { banner: $('#dpb').checked, product: $('#dpp').checked, strip: $('#dps').checked, estimate: $('#dpe').checked, count: $('#dpn').value, text: Object.fromEntries(['headline', 'sub', 'cta', 'fine'].map((k) => [k, { fa: $('#dpt_' + k + '_fa').value, en: $('#dpt_' + k + '_en').value }])) }, ...($('#dci') ? { clientId: $('#dci').value, username: $('#dun').value, ...($('#dcs').value ? { clientSecret: $('#dcs').value } : {}), ...($('#dpw').value ? { password: $('#dpw').value } : {}) } : {}) } },
+      invoice: { sellerName: $('#ivs').value, phone: $('#ivp').value, address: $('#iva').value, taxId: $('#ivt').value, note: $('#ivn').value },
       trust: { enamadId: $('#eid').value, enamadCode: $('#ecd').value },
       storeName: $('#sn').value, publicUrl: $('#pu').value, promoFooter: $('#pf').value, checkout: { requireLogin: $('#rl').checked },
       alerts: { phones: $('#ap').value, newOrder: $('#an').checked, lowStock: $('#al').checked, highValue: $('#ah').checked, lowStockThreshold: $('#lt').value, highValueThreshold: $('#ht').value, bigQty: $('#bq').value },

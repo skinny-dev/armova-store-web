@@ -164,6 +164,7 @@ module.exports = function (admin) {
       digipay: { promo: digipay.promo(), enabled: d.enabled, sandbox: d.sandbox, unit: d.mult === 1 ? 'toman' : 'rial', type: d.type, clientId: d.clientId, username: d.username, hasSecret: !!d.clientSecret, hasPassword: !!d.password, sellerId: d.sellerId, categoryId: d.categoryId, minTotal: d.minTotal, ready: d.ready, fromEnv: !!process.env.DIGIPAY_CLIENT_ID } },
       sms: { provider: c.provider, configured: sms.configured(), enabled: c.enabled, sender: c.sender, otpTemplate: c.otpTemplate, apiKeyMasked: mask(c.apiKey), fromEnv: c.fromEnv },
       checkout: { requireLogin: false, ...(s.checkout || {}) }, alerts: orders.alerts(), automation: { abandonedHours: 3, reviewDays: 3, ...(s.automation || {}) },
+      invoice: { sellerName: (s.invoice || {}).sellerName || '', phone: (s.invoice || {}).phone || '', address: (s.invoice || {}).address || '', taxId: (s.invoice || {}).taxId || '', note: (s.invoice || {}).note || '' },
       trust: { enamadId: ((s.trust || {}).enamadId || ''), enamadCode: ((s.trust || {}).enamadCode || '') },
       lastFailure: sms.lastFailure(), publicUrl: s.publicUrl || '', storeName: s.storeName || '', promoFooter: s.promoFooter || '' };
   };
@@ -202,6 +203,7 @@ module.exports = function (admin) {
         if (m.text && typeof m.text === 'object') { q.text ||= {}; for (const k of digipay.PROMO_TEXTS) { const v = m.text[k]; if (v && typeof v === 'object') q.text[k] = { fa: str(v.fa, 160), en: str(v.en, 160) }; } }
       }
     }
+    if (b.invoice && typeof b.invoice === 'object') { const v = (k, n) => String(b.invoice[k] || '').trim().slice(0, n); s.settings.invoice = { sellerName: v('sellerName', 120), phone: v('phone', 40), address: v('address', 300), taxId: v('taxId', 40), note: v('note', 300) }; }
     if (b.trust && typeof b.trust === 'object') {
       const id = String(b.trust.enamadId || '').trim(), code = String(b.trust.enamadCode || '').trim();
       if ((id && !/^\d{1,10}$/.test(id)) || (code && !/^[A-Za-z0-9]{8,64}$/.test(code))) return res.status(400).json({ error: 'bad_seal' });

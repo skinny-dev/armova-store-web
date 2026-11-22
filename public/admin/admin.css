@@ -178,3 +178,9 @@ select.paysel { font-weight: 600; } select.paysel.ok { background: #e3f5ea; colo
 .clist { display: grid; gap: 6px; } .citem { display: flex; align-items: center; gap: 10px; padding: 6px; border: 1px solid var(--line); background: #fff; } .citem.cur { border-color: var(--accent); background: #f6f8fd; }
 .citem img { width: 38px; height: 48px; object-fit: cover; background: var(--bg); } .citem span { font-weight: 600; } .citem small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .presets { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
+
+/* Notifications and order view */
+.nbadge { background: #d33; color: #fff; border-radius: 999px; font-size: 11px; min-width: 18px; padding: 1px 6px; text-align: center; margin-inline-start: 6px; font-weight: 700; }
+.nbanner { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 14px; border: 1px solid var(--accent); background: #f6f8fd; }
+.ninbox { display: grid; gap: 6px; } .nitem { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); background: #fff; color: inherit; text-decoration: none; } .nitem.unread { border-inline-start: 4px solid var(--accent); background: #f6f8fd; } .nitem span { font-size: 13px; line-height: 1.7; }
+.ngrp { margin: 14px 0 6px; font-size: 14px; } .nprefs td { vertical-align: middle; } .tlist { display: grid; gap: 6px; } .citem b { margin-inline-start: auto; }

@@ -7,6 +7,7 @@ const pricing = require('../lib/pricing');
 const orders = require('../lib/orders');
 const zibal = require('../lib/zibal');
 const digipay = require('../lib/digipay');
+const push = require('../lib/push');
 
 const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const CUST_MS = 30 * 864e5;
@@ -52,6 +53,7 @@ module.exports = function (app) {
     if (customer.blocked) return res.status(403).json({ error: 'blocked' });
     startCustomerSession(res, customer);
     if (created) require('../lib/orders').notify({ customer, customerId: customer.id, id: 0, total: 0 }, 'welcome');
+    if (created) require('../lib/notify').staff('admin_new_customer', { customer: `${customer.name || ''} ${customer.phone}`.trim() }, { url: '/admin/#customers', tag: 'cust-' + customer.id });
     res.json({ ok: true, customer: pubCustomer(customer), created });
   });
   app.get('/api/auth/me', (req, res) => res.json({ customer: pubCustomer(req.customer), checkout: checkout() }));
@@ -133,14 +135,48 @@ module.exports = function (app) {
     if (q.coupon) { const d = s.discounts.find((x) => x.id === q.coupon.id); if (d) d.uses = (d.uses || 0) + 1; }
     s.orders.push(order); db.bump('orders'); db.bump('revenue', order.total); db.save();
     orders.onCreated(order);
-    const out = { ok: true, orderId: order.id, total: order.total };
+    const out = { ok: true, orderId: order.id, total: order.total, payKey: zibal.payToken(order) };
     const gw = b.method === 'digipay' && digipay.enabled() ? 'digipay' : zibal.enabled() ? 'zibal' : digipay.enabled() ? 'digipay' : null;
     if (gw) { // online payment is on: every web order is paid online (Zibal card payment, or Digipay installments); the order stays unpaid until it is verified
       const p = gw === 'digipay' ? await digipay.start(order, origin(req) + '/pay/digipay/callback') : await zibal.start(order, origin(req) + '/pay/zibal/callback'); db.save();
-      if (p.payUrl) out.payUrl = p.payUrl; else { out.payError = p.error; out.payDetail = String(p.message || p.code || '').slice(0, 160); if (p.min) out.min = p.min; }
+      if (p.payUrl) out.payUrl = p.payUrl; else { orders.gatewayError(order, gw, p.message || p.code || p.error); out.payError = p.error; out.payDetail = String(p.message || p.code || '').slice(0, 160); if (p.min) out.min = p.min; }
       out.payKey = zibal.payToken(order);
     }
     res.json(out);
+  });
+
+
+  // ----- push notifications (customer devices) -----
+  app.get('/api/push/key', (req, res) => res.json({ key: push.publicKey() }));
+  // the owner is the logged-in customer, or - right after a guest checkout - the person holding that order's signed key
+  const pushOwner = (req) => {
+    if (req.customer) return req.customer.id;
+    const o = db.get().orders.find((x) => x.id === Number((req.body || {}).orderId)); return o && o.customerId && zibal.tokenOk(o, (req.body || {}).k) ? o.customerId : 0;
+  };
+  app.post('/api/push/subscribe', (req, res) => {
+    if (ipLimit(req, 60)) return res.status(429).json({ error: 'too_many' });
+    const id = pushOwner(req); if (!id) return res.status(401).json({ error: 'login_required' });
+    const r = push.subscribe((req.body || {}).subscription, { aud: 'c', customerId: id }, { lang: (req.body || {}).lang, ua: req.headers['user-agent'] });
+    r ? res.json({ ok: true }) : res.status(400).json({ error: 'bad_subscription' });
+  });
+  app.post('/api/push/unsubscribe', (req, res) => res.json({ ok: true, removed: push.unsubscribe(String((req.body || {}).endpoint || ''), (x) => x.aud === 'c') }));
+
+  // ----- one order: details, timeline and invoice data. Open to its owner, or to whoever holds the order's signed link (guest checkout, notifications) -----
+  const orderDetail = (o) => {
+    const p = o.payment || null, inv = (db.get().settings || {}).invoice || {};
+    return { id: o.id, createdAt: o.createdAt, status: o.status, paymentStatus: o.paymentStatus || 'unpaid', trackingCode: o.trackingCode || '', deliveredAt: o.deliveredAt || 0, returnReason: o.returnReason || '',
+      items: o.items.map((i) => ({ productId: i.productId, name: i.name, size: i.size, qty: i.qty, price: i.price, base: i.base || i.price, image: i.image || '' })),
+      subtotal: o.subtotal, discount: o.discount || 0, coupon: o.coupon ? o.coupon.code : '', total: o.total,
+      customer: { name: o.customer.name, phone: o.customer.phone, address: o.customer.address, note: o.customer.note || '' },
+      history: (o.history || []).filter((h) => h.status || h.payment).map((h) => ({ status: h.status || '', payment: h.payment || '', at: h.at })),
+      payment: p ? { gateway: p.gateway, state: p.state || '', ref: p.refNumber || p.trackingCode || '', card: String(p.cardNumber || '').slice(0, 24), paidAt: p.verifiedAt || 0, installment: !!p.isCredit, test: !!p.sandbox } : null,
+      shop: { name: sms.storeName(), seller: inv.sellerName || '', phone: inv.phone || '', address: inv.address || '', taxId: inv.taxId || '', note: inv.note || '' } };
+  };
+  app.get('/api/orders/:id', (req, res) => {
+    const o = db.get().orders.find((x) => x.id === Number(req.params.id));
+    const mine = o && req.customer && (o.customerId === req.customer.id || sms.normPhone(o.customer.phone) === req.customer.phone);
+    if (!o || !(mine || zibal.tokenOk(o, req.query.k))) return res.status(404).json({ error: 'not_found' });
+    res.set('Cache-Control', 'no-store'); res.json({ ...orderDetail(o), payKey: zibal.payToken(o), canPay: ['unpaid', 'failed'].includes(o.paymentStatus || 'unpaid') && !['cancelled', 'returned'].includes(o.status) });
   });
 
   // pay (again) for an unpaid order: the signed key from checkout, or the logged-in owner of the order
@@ -153,6 +189,7 @@ module.exports = function (app) {
     if (o.paymentStatus === 'paid') return res.status(409).json({ error: 'already_paid' });
     if (['cancelled', 'returned'].includes(o.status)) return res.status(409).json({ error: 'order_closed' });
     const p = want === 'digipay' ? await digipay.start(o, origin(req) + '/pay/digipay/callback') : await zibal.start(o, origin(req) + '/pay/zibal/callback'); db.save();
+    if (!p.payUrl) orders.gatewayError(o, want, p.message || p.code || p.error);
     p.payUrl ? res.json({ ok: true, payUrl: p.payUrl }) : res.status(502).json({ error: p.error });
   });
 

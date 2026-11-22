@@ -44,7 +44,7 @@
     const el = $('#fseals'); if (!el) return; const e = ((data && data.trust) || {}).enamad;
     el.innerHTML = e ? `<a class="fseal" href="https://trustseal.enamad.ir/?id=${encodeURIComponent(e.id)}&amp;Code=${encodeURIComponent(e.code)}" target="_blank" rel="noopener" referrerpolicy="origin" aria-label="${lang === 'fa' ? 'نماد اعتماد الکترونیکی' : 'Electronic trust seal'}"><img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?id=${encodeURIComponent(e.id)}&amp;Code=${encodeURIComponent(e.code)}" alt="${lang === 'fa' ? 'نماد اعتماد الکترونیکی' : 'Electronic trust seal'}" width="72" height="80" loading="lazy"></a>` : '';
   }
-  const toggleLang = () => { lang = lang === 'fa' ? 'en' : 'fa'; ls.set('lang', lang); chrome(); route(); if (drawerOpen) openCart(); };
+  const toggleLang = () => { lang = lang === 'fa' ? 'en' : 'fa'; ls.set('lang', lang); pushSync(); chrome(); route(); if (drawerOpen) openCart(); };
   $('#lang').onclick = toggleLang;
 
   // ---------- router ----------
@@ -72,6 +72,7 @@
     else if (path === '/' || path === '') shopPage(q.get('cat'));
     else if ((m = path.match(/^\/product\/(.+)$/))) productPage(m[1]);
     else if (path === '/search') searchPage(q.get('q'));
+    else if ((m = path.match(/^\/order\/(\d+)$/))) { seo(t('orderDetails'), '', true); orderPage(Number(m[1]), q.get('k') || ''); }
     else if (path === '/account') { seo(t('seoAccount'), '', true); accountPage(); }
     else if (path === '/about') { seo(t('seoAbout'), t('aboutText')); staticPage(t('about'), t('aboutText'), true); }
     else if (path === '/contact') { seo(t('seoContact'), t('contactText')); staticPage(t('contact'), t('contactText')); }
@@ -347,7 +348,8 @@
         cart = []; coupon = ''; ls.set('coupon', ''); saveCart(); await load(); if (me) await loadMe();
         if (j.payUrl) { drawer(`<div class="dh"><b>${t('checkout')}</b></div><div class="done"><p>${t('payRedirect')}</p></div>`); location.href = j.payUrl; return; }
         if (j.payError) return payResult('failed', j.orderId, j.payKey, (j.payError === 'installment_min' ? t('payInstallmentMin') + ': ' + money(j.min) : t('payErrGate')) + (j.payDetail && j.payError !== 'installment_min' ? ' (' + j.payDetail + ')' : ''));
-        drawer(`<div class="dh"><b>${t('cart')}</b><button data-close aria-label="${t('close')}">✕</button></div><div class="done"><h2 class="display">${t('orderDone')}</h2><p>${t('orderNum')}: <b>${num(j.orderId)}</b></p><p>${t('orderMsg')}</p>${me ? `<a class="btn ghost" data-link href="/account">${t('myOrders')}</a>` : ''}<button class="btn" data-close>${t('continue')}</button></div>`);
+        drawer(`<div class="dh"><b>${t('cart')}</b><button data-close aria-label="${t('close')}">✕</button></div><div class="done"><h2 class="display">${t('orderDone')}</h2><p>${t('orderNum')}: <b>${num(j.orderId)}</b></p><p>${t('orderMsg')}</p><div id="pushbox"></div><a class="btn ghost" data-link href="/order/${j.orderId}?k=${encodeURIComponent(j.payKey || '')}">${t('viewOrder')}</a><button class="btn" data-close>${t('continue')}</button></div>`);
+        mountPush($('#pushbox'), { orderId: j.orderId, k: j.payKey });
       } catch (er) {
         const d = er.data || {}, c = d.error;
         if (er.status === 401) { btn.disabled = false; return authDrawer(() => checkoutForm()); }
@@ -384,8 +386,9 @@
   function payResult(state, id, key, note) {
     const ok = state === 'paid', wait = state === 'pending';
     drawer(`<div class="dh"><b>${t('cart')}</b><button data-close aria-label="${t('close')}">✕</button></div><div class="done payres ${ok ? 'ok' : wait ? 'wait' : 'bad'}"><span class="payico" aria-hidden="true">${ok ? '✓' : wait ? '…' : '✕'}</span><h2 class="display">${t(ok ? 'payPaidTitle' : wait ? 'payPendingTitle' : 'payFailTitle')}</h2>
-      <p>${t('payRef')}: <b>${num(id)}</b></p><p>${esc(note || t(ok ? 'payPaidMsg' : wait ? 'payPendingMsg' : 'payFailMsg'))}</p>
+      <p>${t('payRef')}: <b>${num(id)}</b></p><p>${esc(note || t(ok ? 'payPaidMsg' : wait ? 'payPendingMsg' : 'payFailMsg'))}</p><div id="pushbox"></div>${id && key ? `<a class="btn ghost" data-link href="/order/${id}?k=${encodeURIComponent(key)}">${t('viewOrder')}</a>` : ''}
       ${ok ? '' : `<button class="btn" id="payAgain">${t('payRetry')}</button>`}${me ? `<a class="btn ghost" data-link href="/account">${t('myOrders')}</a>` : ''}<button class="btn ${ok ? '' : 'ghost'}" data-close>${t('continue')}</button></div>`);
+    mountPush($('#pushbox'), { orderId: id, k: key });
     const b = $('#payAgain'); if (b) b.onclick = async () => { b.disabled = true; try { const r = await jsonApi(`/api/orders/${id}/pay`, { method: 'POST', body: { key } }); location.href = r.payUrl; } catch { b.disabled = false; $('.done p:last-of-type').textContent = t('errGeneric'); } };
   }
   function payReturn() {
@@ -393,7 +396,7 @@
     history.replaceState({}, '', location.pathname);
     payResult(['paid', 'pending'].includes(st) ? st : 'failed', Number(q.get('order')), q.get('k') || '');
   }
-  async function loadMe() { try { const j = await jsonApi('/api/auth/me'); me = j.customer; checkoutCfg = j.checkout || checkoutCfg; } catch {} chrome(); }
+  async function loadMe() { try { const j = await jsonApi('/api/auth/me'); me = j.customer; checkoutCfg = j.checkout || checkoutCfg; } catch {} chrome(); pushSync(); }
   function authDrawer(after) {
     let phone = '', timer;
     const stepPhone = () => {
@@ -423,6 +426,56 @@
     stepPhone();
   }
   const stepIdx = (s) => ({ new: 0, confirmed: 1, processing: 1, shipped: 2, out_for_delivery: 2, ready_pickup: 2, delivered: 3 }[s]);
+  // ---------- push notifications (customer devices) ----------
+  const P = window.ArmovaPush;
+  const pushSync = () => { if (P && me) P.sync('/api/push/subscribe', { lang }).catch(() => {}); };
+  // Fills `el` with the right thing for this device: the permission prompt, a status line, or a hint. always = account page (status is always shown).
+  async function mountPush(el, ctx = {}, always = false) {
+    if (!el || !P) return;
+    const st = await P.state(), no = Number(ls.get('pushNo', 0)) > Date.now() - 14 * 864e5;
+    let h = '';
+    if (st === 'off' && (always || !no)) h = `<div class="pushc"><b>${t('pushTitle')}</b><p>${t('pushText')}</p><div class="prow"><button class="btn sm" type="button" data-pon>${t('pushEnable')}</button>${always ? '' : `<button class="link" type="button" data-pno>${t('pushLater')}</button>`}</div></div>`;
+    else if (st === 'on' && always) h = `<div class="pushc on"><span>✓ ${t('pushOn')}</span><button class="link" type="button" data-poff>${t('pushOff')}</button></div>`;
+    else if (st === 'denied' && always) h = `<div class="pushc"><p>${t('pushDenied')}</p></div>`;
+    else if (st === 'install' && (always || !no)) h = `<div class="pushc"><b>${t('pushTitle')}</b><p>${t('pushIos')}</p>${always ? '' : `<div class="prow"><button class="link" type="button" data-pno>${t('pushLater')}</button></div>`}</div>`;
+    else if (st === 'unsupported' && always) h = `<div class="pushc"><p>${t('pushUnsupported')}</p></div>`;
+    el.innerHTML = h;
+    const on = el.querySelector('[data-pon]'), nope = el.querySelector('[data-pno]'), off = el.querySelector('[data-poff]');
+    if (on) on.onclick = async () => { on.disabled = true; try { const r = await P.enable('/api/push/key', '/api/push/subscribe', { lang, orderId: ctx.orderId, k: ctx.k }); if (r === 'on') toast(t('pushDone')); } catch { toast(t('errGeneric')); } mountPush(el, ctx, always); };
+    if (nope) nope.onclick = () => { ls.set('pushNo', Date.now()); el.innerHTML = ''; };
+    if (off) off.onclick = async () => { await P.disable('/api/push/unsubscribe'); mountPush(el, ctx, always); };
+  }
+
+  // ---------- one order: tracking, details and invoice ----------
+  async function orderPage(id, k) {
+    $('#app').innerHTML = `<section class="ordp"><p class="muted">…</p></section>`;
+    let o; try { o = await jsonApi(`/api/orders/${id}${k ? '?k=' + encodeURIComponent(k) : ''}`); } catch {
+      $('#app').innerHTML = `<section class="static"><h1 class="display">${t('orderDetails')}</h1><p>${t('orderNotFound')}</p>${me ? '' : `<button class="btn" id="ol" style="max-width:240px">${t('login')}</button>`}</section>`;
+      const lb = $('#ol'); if (lb) lb.onclick = () => authDrawer(() => { closeDrawer(); orderPage(id, k); }); return;
+    }
+    const loc = lang === 'fa' ? 'fa-IR' : 'en-GB', dt = (ms) => new Date(ms).toLocaleString(loc, { dateStyle: 'medium', timeStyle: 'short' }), idx = stepIdx(o.status);
+    const bad = ['cancelled', 'return_requested', 'return_approved', 'return_rejected', 'returned'].includes(o.status), p = o.payment, sh = o.shop || {};
+    const steps = ['stPlaced', 'stConfirmed', 'stShipped', 'stDelivered'], gw = p ? (t('gw_' + p.gateway) === 'gw_' + p.gateway ? p.gateway : t('gw_' + p.gateway)) : '';
+    const rows = o.items.map((i) => `<tr><td>${esc(L(i.name))}<small>${esc(szl(i.size))}</small></td><td>${money(i.price)}</td><td>${num(i.qty)}</td><td>${money(i.price * i.qty)}</td></tr>`).join('');
+    $('#app').innerHTML = `<section class="ordp"><div class="ordtop"><h1 class="display">${t('orderNum')} ${num(o.id)}</h1><span class="stb ${bad ? 'bad' : ''}">${t('st_' + o.status)}</span><span class="paypill ${o.paymentStatus === 'paid' ? 'ok' : o.paymentStatus === 'unpaid' ? 'wait' : 'bad'}">${t('pay_' + o.paymentStatus)}</span></div>
+      ${idx !== undefined && !bad ? `<div class="steps">${steps.map((s, i) => `<span class="${i <= idx ? 'on' : ''}">${t(s)}</span>`).join('')}</div>` : ''}
+      ${o.trackingCode ? `<div class="oi"><span>${t('trackingCode')}</span><b dir="ltr">${esc(o.trackingCode)}</b></div>` : ''}
+      <div class="oa">${o.canPay && (checkoutCfg.online || checkoutCfg.installment) ? `<button class="btn sm" id="opay">${t('payNow')}</button>` : ''}<button class="btn sm ghost" id="oprint">${t('printInvoice')}</button>${me ? `<a class="link" data-link href="/account">${t('myOrders')}</a>` : ''}</div>
+      <div id="pushbox"></div>
+      <h2>${t('orderTimeline')}</h2><ol class="tl">${[...o.history].sort((a, b) => b.at - a.at).map((h) => `<li><b>${h.status ? t('st_' + h.status) : t('payment') + ': ' + t('pay_' + h.payment)}</b><small>${dt(h.at)}</small></li>`).join('')}</ol>
+      ${o.returnReason ? `<p class="muted">${t('returnReason')}: ${esc(o.returnReason)}</p>` : ''}
+      <article class="invoice" id="invoice"><header class="ivh"><span class="ivb"><img src="/img/brand/armova-mark-black.svg" alt="" width="52" height="36"><b>${esc(sh.name || t('brand'))}</b></span><span class="ivm"><b>${t('invoice')}</b><small>${t('invoiceNo')}: ${num(o.id)}</small><small>${dt(o.createdAt)}</small></span></header>
+        <div class="ivp"><div><h4>${t('seller')}</h4><p>${esc(sh.seller || sh.name || '')}${sh.phone ? `<br><span dir="ltr">${esc(sh.phone)}</span>` : ''}${sh.address ? `<br>${esc(sh.address)}` : ''}${sh.taxId ? `<br>${t('taxId')}: <span dir="ltr">${esc(sh.taxId)}</span>` : ''}</p></div>
+          <div><h4>${t('buyer')}</h4><p>${esc(o.customer.name)}<br><span dir="ltr">${esc(o.customer.phone)}</span><br>${esc(o.customer.address)}${o.customer.note ? `<br><small>${t('note')}: ${esc(o.customer.note)}</small>` : ''}</p></div></div>
+        <table class="ivt"><thead><tr><th>${t('product')}</th><th>${t('unitPrice')}</th><th>${t('qty')}</th><th>${t('rowTotal')}</th></tr></thead><tbody>${rows}</tbody></table>
+        <div class="ivs"><div><span>${t('subtotal')}</span><b>${money(o.subtotal)}</b></div>${o.discount ? `<div><span>${t('discountLbl')}${o.coupon ? ` (${esc(o.coupon)})` : ''}</span><b>−${money(o.discount)}</b></div>` : ''}<div class="gt"><span>${t('grandTotal')}</span><b>${money(o.total)}</b></div></div>
+        ${p ? `<div class="ivpay"><b>${t('payInfo')}</b><span>${t('gateway')}: ${esc(gw)}${p.installment ? ` · ${t('installmentLbl')}` : ''}${p.test ? ` · ${t('testPay')}` : ''}</span>${p.ref ? `<span>${t('refNo')}: <bdi dir="ltr">${esc(p.ref)}</bdi></span>` : ''}${p.card ? `<span>${t('cardNo')}: <bdi dir="ltr">${esc(p.card)}</bdi></span>` : ''}${p.paidAt ? `<span>${t('paidAt')}: ${dt(p.paidAt)}</span>` : ''}</div>` : ''}
+        ${sh.note ? `<p class="ivn">${esc(sh.note)}</p>` : ''}</article></section>`;
+    $('#oprint').onclick = () => window.print();
+    const pb = $('#opay'); if (pb) pb.onclick = async () => { pb.disabled = true; try { const r = await jsonApi(`/api/orders/${o.id}/pay`, { method: 'POST', body: { key: o.payKey } }); location.href = r.payUrl; } catch { pb.disabled = false; toast(t('payErrGate')); } };
+    mountPush($('#pushbox'), { orderId: o.id, k: o.payKey });
+  }
+
   async function accountPage() {
     if (!me) { $('#app').innerHTML = `<section class="static"><h1 class="display">${t('account')}</h1><p>${t('loginToSee')}</p><button class="btn" id="al" style="max-width:240px">${t('login')}</button></section>`; $('#al').onclick = () => authDrawer(() => { closeDrawer(); accountPage(); }); return; }
     let orders = []; try { orders = await jsonApi('/api/auth/orders'); } catch {}
@@ -431,6 +484,7 @@
       <form class="form prof" id="pf"><h2>${t('profile')}</h2><label>${t('name')}<input name="name" maxlength="100" value="${esc(me.name)}"></label><div class="sumrow"><span>${t('phone')}</span><b dir="ltr">${esc(me.phone)}</b></div>
         <label>${t('address')}<textarea name="address" rows="2" maxlength="500">${esc(me.address)}</textarea></label><label class="check"><input type="checkbox" name="opt" ${me.marketingOptIn ? 'checked' : ''}> <span>${t('optInSms')}</span></label>
         <div class="err" id="pe"></div><button class="btn" type="submit">${t('save')}</button><button class="btn ghost" type="button" id="lo">${t('logout')}</button></form>
+      <div id="pushbox"></div>
       <h2>${t('myOrders')}</h2>${orders.map((o) => { const idx = stepIdx(o.status), bad = ['cancelled', 'return_requested', 'return_approved', 'return_rejected', 'returned'].includes(o.status); return `<div class="ord">
         <div class="oh"><b>${t('orderNum')} ${num(o.id)}</b><span>${new Date(o.createdAt).toLocaleDateString(lang === 'fa' ? 'fa-IR' : 'en-GB')}</span><span class="stb ${bad ? 'bad' : ''}">${t('st_' + o.status)}</span></div>
         ${idx !== undefined && !bad ? `<div class="steps">${steps.map((s, i) => `<span class="${i <= idx ? 'on' : ''}">${t(s)}</span>`).join('')}</div>` : ''}
@@ -438,7 +492,8 @@
         <div class="oi tot"><b>${t('total')}</b><b>${money(o.total)}${o.discount ? ` <small>(−${num(o.discount)})</small>` : ''}</b></div>
         <div class="oi"><span>${t('payment')}</span><span class="paypill ${o.paymentStatus === 'paid' ? 'ok' : o.paymentStatus === 'unpaid' ? 'wait' : 'bad'}">${t('pay_' + o.paymentStatus)}</span></div>
         ${o.trackingCode ? `<div class="oi"><span>${t('trackingCode')}</span><b dir="ltr">${esc(o.trackingCode)}</b></div>` : ''}
-        <div class="oa">${(checkoutCfg.online || checkoutCfg.installment) && ['unpaid', 'failed'].includes(o.paymentStatus) && !['cancelled', 'returned'].includes(o.status) ? `<button class="btn sm" data-pay="${o.id}">${t('payNow')}</button>` : ''}${['new', 'confirmed'].includes(o.status) ? `<button class="link" data-cancel="${o.id}">${t('cancelOrder')}</button>` : ''}${o.status === 'delivered' ? `<button class="link" data-return="${o.id}">${t('returnOrder')}</button>` : ''}</div></div>`; }).join('') || `<p class="empty">${t('noOrders')}</p>`}</section>`;
+        <div class="oa"><a class="link" data-link href="/order/${o.id}">${t('viewOrder')}</a>${(checkoutCfg.online || checkoutCfg.installment) && ['unpaid', 'failed'].includes(o.paymentStatus) && !['cancelled', 'returned'].includes(o.status) ? `<button class="btn sm" data-pay="${o.id}">${t('payNow')}</button>` : ''}${['new', 'confirmed'].includes(o.status) ? `<button class="link" data-cancel="${o.id}">${t('cancelOrder')}</button>` : ''}${o.status === 'delivered' ? `<button class="link" data-return="${o.id}">${t('returnOrder')}</button>` : ''}</div></div>`; }).join('') || `<p class="empty">${t('noOrders')}</p>`}</section>`;
+    mountPush($('#pushbox'), {}, true);
     $('#lo').onclick = async () => { await jsonApi('/api/auth/logout', { method: 'POST' }).catch(() => {}); me = null; cart = cart; chrome(); go('/'); };
     $('#pf').onsubmit = async (e) => { e.preventDefault(); const f = e.target; try { const r = await jsonApi('/api/auth/me', { method: 'PUT', body: { name: f.name.value, address: f.address.value, marketingOptIn: f.opt.checked } }); me = r.customer; chrome(); toast(t('saved')); } catch { $('#pe').textContent = t('errGeneric'); } };
     $('#app').onclick = async (e) => {
