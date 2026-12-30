@@ -12,8 +12,8 @@ function askKey() {
   if (process.env.KAVENEGAR_API_KEY) return Promise.resolve(process.env.KAVENEGAR_API_KEY.trim());
   return new Promise((resolve) => {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-    rl.question('Kavenegar API key (hidden): ', (v) => { rl.close(); process.stdout.write('\n'); resolve(v.trim()); });
-    rl._writeToOutput = () => {};
+    rl.question('Kavenegar API key (paste with right-click or Ctrl+V, then Enter): ', (v) => { rl.close(); process.stdout.write(`\n${v.trim().length} characters received.\n`); resolve(v.trim()); });
+    rl._writeToOutput = (s) => { if (!/[\r\n]/.test(s)) process.stdout.write('*'.repeat(s.length)); }; // show that something arrived, not what
   });
 }
 
