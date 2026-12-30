@@ -93,7 +93,7 @@
   function shopPage(catSlug) {
     const cat = data.categories.find((c) => c.slug === catSlug);
     const inCat = cat ? descIds(cat.id) : null;
-    seo(cat ? `${L(cat.name)} | ${t('seoCat')}` : t('seoHome'), cat ? `${L(cat.name)} — ${t('seoCat')}. ${lang === 'fa' ? 'سایزها و قیمت‌ها را ببینید و همین حالا سفارش دهید.' : 'See sizes and prices and order now.'}` : (lang === 'fa' ? 'آرموا؛ پوشاک زنانه و مردانه با طراحی ساده، جنس باکیفیت و دوخت دقیق. همین حالا آنلاین سفارش دهید.' : 'Armova: women’s and men’s clothing with simple design, quality fabrics and precise construction. Order online now.'));
+    seo(cat ? `${L(cat.name)} | ${t('seoCat')}` : t('seoHome'), cat ? `${L(cat.name)} — ${t('seoCat')}. ${lang === 'fa' ? 'سایزها و قیمت‌ها را ببینید و همین حالا سفارش دهید.' : 'See sizes and prices and order now.'}` : (lang === 'fa' ? 'آرمووا؛ پوشاک زنانه و مردانه با طراحی ساده، جنس باکیفیت و دوخت دقیق. همین حالا آنلاین سفارش دهید.' : 'Armova: women’s and men’s clothing with simple design, quality fabrics and precise construction. Order online now.'));
     let list = data.products.filter((p) => !cat || inCat.has(p.categoryId));
     if (ui.sort === 'priceAsc') list.sort((a, b) => unit(a) - unit(b)); else if (ui.sort === 'priceDesc') list.sort((a, b) => unit(b) - unit(a));
     const href = (c) => (c.slug ? '/category/' + encodeURIComponent(c.slug) : '/');

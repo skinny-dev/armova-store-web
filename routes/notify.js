@@ -35,7 +35,7 @@ module.exports = function (admin) {
   // a test message to this person's own devices
   admin.post('/notifications/test', async (req, res) => {
     const subs = push.forUser(req.user.id); if (!subs.length) return res.status(409).json({ error: 'no_device' });
-    const ok = await push.send(subs, (sub) => (sub.lang === 'en' ? { title: 'Armova', body: 'Test notification: it works.' } : { title: 'آرموا', body: 'اعلان آزمایشی: همه‌چیز درست کار می‌کند.' }) , {});
+    const ok = await push.send(subs, (sub) => (sub.lang === 'en' ? { title: 'Armova', body: 'Test notification: it works.' } : { title: 'آرمووا', body: 'اعلان آزمایشی: همه‌چیز درست کار می‌کند.' }) , {});
     res.json({ ok: ok > 0, delivered: ok, devices: subs.length });
   });
 };
